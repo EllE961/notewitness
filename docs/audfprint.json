@@ -1,0 +1,122 @@
+[
+ {
+  "setting": "default",
+  "noise": "babble",
+  "db": 0.0,
+  "known": 200,
+  "correct": 59,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 9
+ },
+ {
+  "setting": "default",
+  "noise": "music",
+  "db": 0.0,
+  "known": 200,
+  "correct": 92,
+  "wrong": 5,
+  "unknown": 200,
+  "false_names": 8
+ },
+ {
+  "setting": "default",
+  "noise": "none",
+  "db": null,
+  "known": 200,
+  "correct": 183,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 9
+ },
+ {
+  "setting": "default",
+  "noise": "steady",
+  "db": -5.0,
+  "known": 200,
+  "correct": 14,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 0
+ },
+ {
+  "setting": "default",
+  "noise": "steady",
+  "db": 0.0,
+  "known": 200,
+  "correct": 33,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 2
+ },
+ {
+  "setting": "default",
+  "noise": "steady",
+  "db": 5.0,
+  "known": 200,
+  "correct": 67,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 3
+ },
+ {
+  "setting": "dense",
+  "noise": "babble",
+  "db": 0.0,
+  "known": 200,
+  "correct": 105,
+  "wrong": 4,
+  "unknown": 200,
+  "false_names": 26
+ },
+ {
+  "setting": "dense",
+  "noise": "music",
+  "db": 0.0,
+  "known": 200,
+  "correct": 165,
+  "wrong": 14,
+  "unknown": 200,
+  "false_names": 45
+ },
+ {
+  "setting": "dense",
+  "noise": "none",
+  "db": null,
+  "known": 200,
+  "correct": 199,
+  "wrong": 0,
+  "unknown": 200,
+  "false_names": 50
+ },
+ {
+  "setting": "dense",
+  "noise": "steady",
+  "db": -5.0,
+  "known": 200,
+  "correct": 58,
+  "wrong": 68,
+  "unknown": 200,
+  "false_names": 101
+ },
+ {
+  "setting": "dense",
+  "noise": "steady",
+  "db": 0.0,
+  "known": 200,
+  "correct": 100,
+  "wrong": 38,
+  "unknown": 200,
+  "false_names": 78
+ },
+ {
+  "setting": "dense",
+  "noise": "steady",
+  "db": 5.0,
+  "known": 200,
+  "correct": 141,
+  "wrong": 19,
+  "unknown": 200,
+  "false_names": 61
+ }
+]
