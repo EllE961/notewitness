@@ -25,7 +25,7 @@ export async function openApp({ microphone, width = 1280, height = 860, mobile =
   if (!chromePath) throw new Error('Chrome was not found. Set CHROME to its path.')
   const profile = mkdtempSync(join(tmpdir(), 'notewitness-'))
   const flags = ['--headless=new', '--mute-audio', '--remote-debugging-port=0', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`]
-  if (microphone === 'refused') flags.push('--deny-permission-prompts')
+  if (microphone === 'refused') flags.push('--deny-permission-prompts', '--use-fake-device-for-media-stream')
   else if (microphone) flags.push('--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${microphone}`)
   if (process.env.CI) flags.push('--no-sandbox')
   const chrome = spawn(chromePath, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
