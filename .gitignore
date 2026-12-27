@@ -1,0 +1,6 @@
+target/
+node_modules/
+dist/
+music/
+*.log
+app/src/engine.wasm
