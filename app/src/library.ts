@@ -1,5 +1,5 @@
 import { engine } from './engine.ts'
-import { HOP, RATE, type Points, type Song } from './types.ts'
+import { HOP, RATE, seconds, type Points, type Song } from './types.ts'
 
 interface Stored extends Song {
   peaks: Uint8Array
@@ -9,7 +9,7 @@ interface Stored extends Song {
 const byNumber = new Map<number, Song>()
 
 /** Twelve seconds of a stored song, to show what the library keeps. */
-export let sample: { title: string; points: Points } | undefined
+export let sample: { title: string; points: Points; clip?: string } | undefined
 
 export const songOf = (number: number) => byNumber.get(number)
 
@@ -50,7 +50,7 @@ export async function load(): Promise<Song[]> {
   ])
   for (const { at, size, ...song } of songs) await put(song, new Uint8Array(peaks, at, size).slice())
   const shown = songs[Math.floor(Math.random() * songs.length)]
-  sample = { title: shown.title, points: stretch(new Uint8Array(peaks, shown.at, shown.size), shown.clipStart ?? 0, 12) }
+  sample = { title: shown.title, clip: shown.clip, points: stretch(new Uint8Array(peaks, shown.at, shown.size), shown.clipStart ?? 0, 12) }
   let own: Stored[] = []
   try {
     own = await store<Stored[]>('readonly', s => s.getAll())
@@ -80,6 +80,24 @@ export function stretch(bytes: Uint8Array, from: number, length: number): Points
     if (frame >= first) out.push(frame - first, word & 511)
   }
   return out
+}
+
+/** Seconds of the sample on the landscape. More would crowd it. */
+export const SHORT = 6
+export const shortSample = () => {
+  shorter ??= sample?.points.filter((_, i, all) => seconds(all[i & ~1]) < SHORT)
+  return shorter
+}
+let shorter: Points | undefined
+
+/** The sound of the sample, for the landscape under its points. */
+export async function sampleSound(): Promise<{ rate: number; view: () => Float32Array } | undefined> {
+  if (!sample?.clip) return
+  const r = await fetch(sample.clip)
+  if (!r.ok) return
+  const sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await r.arrayBuffer())
+  const all = mono(sound).subarray(0, (SHORT + 0.2) * sound.sampleRate)
+  return { rate: sound.sampleRate, view: () => all }
 }
 
 export async function learn(file: File): Promise<Song> {

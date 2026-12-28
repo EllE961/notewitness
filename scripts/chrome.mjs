@@ -27,7 +27,8 @@ export async function openApp({ microphone, width = 1280, height = 860, mobile =
   const flags = ['--headless=new', '--mute-audio', '--remote-debugging-port=0', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`]
   if (microphone === 'refused') flags.push('--deny-permission-prompts', '--use-fake-device-for-media-stream')
   else if (microphone) flags.push('--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${microphone}`)
-  if (process.env.CI) flags.push('--no-sandbox')
+  // The machines that run the checks have no graphics card.
+  if (process.env.CI) flags.push('--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader')
   const chrome = spawn(chromePath, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const port = await new Promise(ok => {
     let text = ''
@@ -49,7 +50,15 @@ export async function openApp({ microphone, width = 1280, height = 860, mobile =
     else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text)
     else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map(a => a.value ?? a.description).join(' '))
   }
-  const send = (method, params = {}) => new Promise(ok => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method, params })) })
+  // Chrome may be gone before it answers. Nothing may wait for it then.
+  ws.onclose = () => { for (const answer of waiting.values()) answer({ result: {}, gone: true }) }
+  const send = async (method, params = {}) => {
+    if (ws.readyState !== WebSocket.OPEN) throw new Error(`Chrome is gone, before ${method}`)
+    const d = await new Promise(ok => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method, params })) })
+    waiting.delete(d.id)
+    if (d.gone && method !== 'Browser.close') throw new Error(`Chrome went away during ${method}`)
+    return d
+  }
   const js = async text => {
     const r = await send('Runtime.evaluate', { expression: `(async()=>{${text}})()`, awaitPromise: true, returnByValue: true, userGesture: true })
     if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description)

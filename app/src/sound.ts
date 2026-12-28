@@ -4,6 +4,8 @@ import { mono } from './library.ts'
 export interface Source {
   rate: number
   heard(): Float32Array<ArrayBuffer>
+  /** The same samples without a copy, to look at and not to keep. */
+  view(): Float32Array
   stop(): void
 }
 
@@ -60,6 +62,7 @@ export async function microphone(): Promise<Source> {
   return {
     rate: context.sampleRate,
     heard: () => kept.slice(0, filled),
+    view: () => kept.subarray(0, filled),
     stop() {
       stream.getTracks().forEach(t => t.stop())
       void context.close()
@@ -92,9 +95,11 @@ export async function noisyClip(url: string, kind: NoiseKind, db: number, from =
   player.connect(context.destination)
   const began = context.currentTime
   player.start(began)
+  const played = () => Math.max(0, Math.min(mixed.length, Math.floor((context.currentTime - began) * rate)))
   return {
     rate,
-    heard: () => mixed.slice(0, Math.min(mixed.length, Math.floor((context.currentTime - began) * rate))),
+    heard: () => mixed.slice(0, played()),
+    view: () => mixed.subarray(0, played()),
     stop() {
       void context.close()
     },

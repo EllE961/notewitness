@@ -10,25 +10,25 @@ const out = resolve(process.argv[2] ?? join(root, 'docs/assets/listen.gif'))
 const title = process.argv[3] ?? 'Punk Rock Circuit'
 const work = mkdtempSync(join(tmpdir(), 'notewitness-film-'))
 const song = JSON.parse(readFileSync(join(root, 'app/public/catalogue/songs.json'), 'utf8')).find(s => s.title === title)
-const app = await openApp({ width: 1200, height: 800 })
+const app = await openApp({ width: 1120, height: 800 })
 await app.js(`const set=(e,v)=>{Object.getOwnPropertyDescriptor(e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(e,v); e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))}
   const [s,n]=document.querySelectorAll('fieldset select'); set(s,${JSON.stringify(song.id)}); set(n,'crowd'); set(document.querySelector('input[type=range]'),'13')`)
 const frames = []
 app.on('Page.screencastFrame', p => {
   frames.push({ at: p.metadata.timestamp, data: p.data })
-  void app.send('Page.screencastFrameAck', { sessionId: p.sessionId })
+  app.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {})
 })
 await app.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
 const rest = ms => new Promise(ok => setTimeout(ok, ms))
-await rest(1200)
+await rest(1800)
 await app.press('Play it')
 await app.wait(`document.querySelector('main').dataset.phase==='listening'`)
 await app.wait(`document.querySelector('main').dataset.phase!=='listening'`)
 console.log('it said:', await app.head())
-await rest(1800)
+await rest(4600)
 await app.press('Show the evidence')
 await app.js(`window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})`)
-await rest(3200)
+await rest(1600)
 await app.send('Page.stopScreencast')
 await app.close()
 
@@ -40,6 +40,6 @@ const list = frames.map((f, i) => {
   return `file '${file.replaceAll('\\', '/')}'\nduration ${(gaps[i] ?? 2.5).toFixed(4)}`
 })
 writeFileSync(join(work, 'list.txt'), list.join('\n'))
-execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-vf', 'fps=25,split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', out])
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-vf', 'fps=16.667,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=112:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', out])
 gaps.sort((a, b) => a - b)
 console.log(`${frames.length} pictures, middle gap ${(gaps[gaps.length >> 1] * 1000).toFixed(0)} ms, ${(readFileSync(out).length / 1e6).toFixed(1)} MB`)

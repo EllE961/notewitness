@@ -42,7 +42,7 @@ export function Answer({ song, match, reading }: { song: Song; match: Match; rea
       <details className="evidence">
         <summary>Show the evidence</summary>
         <p>
-          The marks above are the {heard} strongest points in what was heard. {shared} of them, in ember, sit where this
+          The dots above are the {heard} strongest points in what was heard. {shared} of them, in ember, sit where this
           recording has one too. Rings are the points of the recording itself.
         </p>
         <p>Pairs of points vote for where in the song this could be. The votes agree on one place:</p>

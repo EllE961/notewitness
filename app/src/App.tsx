@@ -4,11 +4,13 @@ import { engine } from './engine.ts'
 import { Field } from './Field.tsx'
 import { History, readHistory, writeHistory, type Past } from './History.tsx'
 import { Library } from './Library.tsx'
-import { load, sample, songOf } from './library.ts'
+import { load, sample, sampleSound, SHORT, shortSample, songOf } from './library.ts'
+import { Scene } from './Scene.tsx'
 import { LONGEST, microphone, noisyClip, SourceError, type NoiseKind, type Source, type Trouble } from './sound.ts'
 import type { Reading, Song } from './types.ts'
 
 type Phase = 'idle' | 'starting' | 'listening' | 'found' | 'unknown' | 'quiet' | 'trouble'
+type View = 'deep' | 'flat'
 type Page = 'listen' | 'library' | 'history'
 
 const TROUBLE: Record<Trouble | 'clip', [string, string]> = {
@@ -39,6 +41,12 @@ export function App() {
   const [pick, setPick] = useState('')
   const [playing, setPlaying] = useState<Song>()
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'dark')
+  const [view, setView] = useState<View>(() => {
+    try { return localStorage.getItem('notewitness-view') === 'flat' ? 'flat' : 'deep' } catch { return 'deep' }
+  })
+  const [insist, setInsist] = useState(false)
+  const [sound, setSound] = useState<Pick<Source, 'rate' | 'view'>>()
+  const [quietSound, setQuietSound] = useState<Pick<Source, 'rate' | 'view'>>()
   const source = useRef<Source>(undefined)
   const turn = useRef(0)
 
@@ -63,7 +71,7 @@ export function App() {
 
   const progress = useCallback(() => {
     const s = source.current
-    return s ? s.heard().length / s.rate : 0
+    return s ? s.view().length / s.rate : 0
   }, [])
 
   const listen = async (begin: () => Promise<Source>, about?: Song) => {
@@ -71,6 +79,7 @@ export function App() {
     const mine = turn.current
     setPlaying(about)
     setReading(undefined)
+    setSound(undefined)
     setPhase('starting')
     let s: Source
     try {
@@ -83,6 +92,7 @@ export function App() {
     }
     if (mine !== turn.current) return s.stop()
     source.current = s
+    setSound(s)
     setPhase('listening')
     let next = FIRST
     let deep = 0
@@ -125,6 +135,18 @@ export function App() {
     const song = withClips.find(s => s.id === pick) ?? withClips[Math.floor(Math.random() * withClips.length)]
     if (song) void listen(() => noisyClip(song.clip!, noise, db, Math.random() * 6), song)
   }
+  const failed = useCallback(() => setView('flat'), [])
+  const choose = (v: View) => {
+    if (v === view) return
+    setInsist(v === 'deep')
+    setView(v)
+    try { localStorage.setItem('notewitness-view', v) } catch { /* not kept */ }
+  }
+  // The sample's sound is only fetched when there is a landscape to show it in.
+  const wanted = view === 'deep' && loading === 'done' && page === 'listen'
+  useEffect(() => {
+    if (wanted && !quietSound) sampleSound().then(setQuietSound, () => {})
+  }, [wanted, quietSound])
   const cancel = () => { stop(); setPhase('idle'); setReading(undefined) }
   const turnTheme = () => {
     const t = theme === 'dark' ? 'light' : 'dark'
@@ -137,6 +159,8 @@ export function App() {
   const match = phase === 'found' ? reading?.match : undefined
   const song = match && songOf(match.song)
   const count = songs.length
+  const idle = phase === 'idle' && loading === 'done'
+  const label = match ? 'Peaks that were heard, with the ones this song shares marked' : 'Peaks heard so far, by time and pitch'
 
   return (
     <>
@@ -156,17 +180,36 @@ export function App() {
       {page === 'history' && <History past={past} clear={() => { setPast([]); writeHistory([]) }} />}
       {page === 'listen' && (
         <main className="listen" data-phase={phase}>
-          <Field
-            heard={reading?.heard ?? NOTHING}
-            shared={match?.shared}
-            stored={match?.stored}
-            progress={phase === 'listening' ? progress : undefined}
-            sample={phase === 'idle' && loading === 'done' ? sample?.points : undefined}
-            label={match ? 'Peaks that were heard, with the ones this song shares marked' : 'Peaks heard so far, by time and pitch'}
-          />
+          <div className="picture">
+            {view === 'deep' ? (
+              <Scene
+                sound={idle ? quietSound : sound}
+                listening={phase === 'listening'}
+                heard={reading?.heard ?? (idle ? shortSample() : undefined) ?? NOTHING}
+                shared={match?.shared}
+                stored={match?.stored}
+                insist={insist}
+                failed={failed}
+                label={label}
+              />
+            ) : (
+              <Field
+                heard={reading?.heard ?? NOTHING}
+                shared={match?.shared}
+                stored={match?.stored}
+                progress={phase === 'listening' ? progress : undefined}
+                sample={idle ? sample?.points : undefined}
+                label={label}
+              />
+            )}
+            <div className="views" role="group" aria-label="Picture">
+              <button aria-pressed={view === 'deep'} onClick={() => choose('deep')}>3D</button>
+              <button aria-pressed={view === 'flat'} onClick={() => choose('flat')}>Flat</button>
+            </div>
+          </div>
           <div className="below">
             <div className="say" aria-live="polite">
-              {song && match && reading ? <Answer song={song} match={match} reading={reading} /> : <Say phase={phase} trouble={trouble} count={count} loading={loading} playing={playing} />}
+              {song && match && reading ? <Answer song={song} match={match} reading={reading} /> : <Say phase={phase} trouble={trouble} count={count} loading={loading} playing={playing} deep={view === 'deep'} />}
             </div>
             <div className="act">
               {busy ? (
@@ -204,7 +247,7 @@ export function App() {
   )
 }
 
-function Say({ phase, trouble, count, loading, playing }: { phase: Phase; trouble: Trouble | 'clip'; count: number; loading: string; playing?: Song }) {
+function Say({ phase, trouble, count, loading, playing, deep }: { deep: boolean; phase: Phase; trouble: Trouble | 'clip'; count: number; loading: string; playing?: Song }) {
   const [head, text] = ((): [string, string] => {
     switch (phase) {
       case 'starting': return ['Getting ready', playing ? 'Loading the clip.' : 'Allow the microphone if the browser asks.']
@@ -224,7 +267,13 @@ function Say({ phase, trouble, count, loading, playing }: { phase: Phase; troubl
       {phase === 'idle' && count > 0 && (
         <>
           <p className="links"><a href="#library">See the songs, or add yours</a></p>
-          {sample && <p className="note">Above are 12 seconds of “{sample.title}” as the library keeps them: only the points that stand out, by time and pitch.</p>}
+          {sample && (
+            <p className="note">
+              {deep
+                ? `Above are ${SHORT} seconds of “${sample.title}”. The hills are its sound, higher where it is louder. The library keeps only the points on top. Drag to turn it.`
+                : `Above are 12 seconds of “${sample.title}” as the library keeps them: only the points that stand out, by time and pitch.`}
+            </p>
+          )}
         </>
       )}
       {phase === 'unknown' && playing && <p className="lead">The clip was {playing.title}. Try again with less noise.</p>}

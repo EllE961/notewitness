@@ -9,7 +9,7 @@
 ![app](https://img.shields.io/badge/app-TypeScript%20%2B%20React-9085e9?style=flat-square&labelColor=0d0c0b)
 ![license](https://img.shields.io/badge/license-MIT-1f1d1b?style=flat-square&labelColor=0d0c0b)
 
-<img src="docs/assets/listen.gif" width="100%" alt="A clip plays under a crowd of voices louder than the music. Marks appear, the song is named, and the evidence opens">
+<img src="docs/assets/listen.gif" width="100%" alt="A clip plays under a crowd of voices louder than the music. The sound builds a 3D landscape, the song's stored points drop onto it, and the places that agree light up">
 
 [Open it in the browser](https://elle961.github.io/notewitness/) &nbsp; [How it works](docs/method.md)
 
@@ -23,6 +23,8 @@ It knows 56 songs, all free to reuse, and any you add from your own files. It ca
 
 ## Highlights
 
+- **See it happen in 3D.** The sound becomes a landscape: time across, pitch into the distance, loudness upwards. On a match
+  the stored points of the song drop onto it, and the ones that agree light up. Drag to turn it, or switch to the flat picture.
 - **Shows why.** Every answer opens to the points that matched, the vote that decided it, and how close the next song came.
 - **Says when it does not know.** Refusing unknown songs is measured as carefully as finding known ones.
 - **Try it without a microphone.** Pick a clip, bury it in rain or voices, and watch.

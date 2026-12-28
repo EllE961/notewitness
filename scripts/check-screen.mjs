@@ -74,6 +74,24 @@ const checks = {
     if (shots) await app.picture(join(shots, 'phone-found.png'))
     return app
   },
+  async 'shows the match in 3D and in flat'() {
+    const app = await openApp()
+    if (await app.js(`return !document.querySelector('.scene')`)) await app.press('3D')
+    await app.wait(`document.querySelector('.scene canvas')`)
+    await app.js(`const s=document.querySelector('fieldset select'); s.value=${JSON.stringify(songs[3].id)}; s.dispatchEvent(new Event('change',{bubbles:true}))`)
+    await app.press('Play it')
+    await app.wait(`document.querySelector('main').dataset.phase==='found'`, 30_000)
+    await new Promise(r => setTimeout(r, 3000))
+    if (shots) await app.picture(join(shots, 'deep.png'))
+    // Before a match nothing in the scene is ember.
+    const shot = (await app.send('Page.captureScreenshot', { clip: { x: 0, y: 80, width: 1280, height: 480, scale: 0.25 } })).result.data
+    const red = await app.js(`const i=new Image(); i.src='data:image/png;base64,${shot}'; await i.decode(); const c=document.createElement('canvas'); c.width=i.width; c.height=i.height; const k=c.getContext('2d'); k.drawImage(i,0,0); const d=k.getImageData(0,0,c.width,c.height).data; let n=0; for(let p=0;p<d.length;p+=4) if(d[p]>150&&d[p]>d[p+2]+60) n++; return n`)
+    if (red < 50) throw new Error(`the match did not light the landscape: ${red} ember points`)
+    await app.press('Flat')
+    await app.wait(`document.querySelector('.field') && !document.querySelector('.scene')`)
+    same(await app.head(), songs[3].title)
+    return app
+  },
   async 'learns a song, keeps it, recognises it and forgets it'() {
     const sound = tune(16, 48_000), path = file('Tester - My tune.wav', sound)
     const app = await openApp({ microphone: path })
@@ -99,15 +117,17 @@ const checks = {
 }
 
 let failed = 0
-const names = Object.keys(checks)
+const only = process.argv[3]
+const names = Object.keys(checks).filter(n => !only || n.includes(only))
 // Two at a time: each one spends most of its time listening.
 await Promise.all([0, 1].map(async () => {
   for (let name; (name = names.shift());) {
     let app
+    const began = performance.now()
     try {
       app = await checks[name]()
       if (app.errors.length) throw new Error(`the page reported: ${app.errors.join(' | ')}`)
-      console.log(`ok    ${name}`)
+      console.log(`ok    ${name} (${((performance.now() - began) / 1000).toFixed(0)} s)`)
     } catch (e) {
       failed++
       console.log(`FAIL  ${name}\n      ${e.message}`)
